@@ -9,8 +9,19 @@ export const createEnvVariables = async (): Promise<Record<string, string | unde
   const port = config.PORT || 3456;
   const apiKey = config.APIKEY || "test";
 
+  // When the default router target uses passthrough_auth, leave ANTHROPIC_AUTH_TOKEN
+  // unset so Claude CLI falls back to its native OAuth credential (macOS Keychain /
+  // ~/.claude/.credentials.json). ccr then forwards that real bearer upstream.
+  const defaultRoute: string | undefined = config.Router?.default;
+  const defaultProviderName = defaultRoute?.split(",")[0]?.trim();
+  const defaultProvider = (config.Providers || []).find(
+    (p: any) => p.name === defaultProviderName
+  );
+  const usePassthrough = defaultProvider?.passthrough_auth === true;
+
   return {
-    ANTHROPIC_AUTH_TOKEN: apiKey,
+    ANTHROPIC_AUTH_TOKEN: usePassthrough ? undefined : apiKey,
+    ANTHROPIC_API_KEY: usePassthrough ? undefined : undefined,
     ANTHROPIC_BASE_URL: `http://127.0.0.1:${port}`,
     NO_PROXY: "127.0.0.1",
     DISABLE_TELEMETRY: "true",
